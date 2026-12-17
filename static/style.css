@@ -1,5 +1,32 @@
 /* Lofi Studio — 2027 edition */
 
+@font-face {
+    font-family: 'Geist';
+    src: url('font/geist.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Geist Mono';
+    src: url('font/geist-mono.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Instrument Serif';
+    src: url('font/instrument-serif.woff2') format('woff2');
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Instrument Serif';
+    src: url('font/instrument-serif-italic.woff2') format('woff2');
+    font-style: italic;
+    font-display: swap;
+}
+
 *,
 *::before,
 *::after {
@@ -13,8 +40,8 @@
     --accent: rgb(var(--accent-rgb));
     --accent-soft: rgb(var(--accent-rgb) / 0.18);
     --ink: #f6f3ee;
-    --ink-2: rgb(246 243 238 / 0.68);
-    --ink-3: rgb(246 243 238 / 0.42);
+    --ink-2: rgb(246 243 238 / 0.78);
+    --ink-3: rgb(246 243 238 / 0.62);
     --glass: rgb(14 15 20 / 0.52);
     --glass-strong: rgb(14 15 20 / 0.72);
     --glass-line: rgb(255 255 255 / 0.11);
@@ -1499,6 +1526,7 @@ body.is-playing .eq i {
     left: 50%;
     top: calc(max(20px, env(safe-area-inset-top)) + 54px);
     z-index: 60;
+    width: max-content;
     max-width: calc(100vw - 32px);
     padding: 10px 18px;
     border-radius: 999px;
@@ -1686,9 +1714,18 @@ body.zen .hero-hint {
         font-size: 16px;
     }
 
+    /* below 16px, iOS zooms in when a field gets focus */
     input[type="text"],
-    input[type="url"] {
+    input[type="url"],
+    .note textarea,
+    .task-text {
         font-size: 16px;
+    }
+}
+
+@media (hover: none) {
+    .task .icon-button {
+        opacity: 1;
     }
 }
 

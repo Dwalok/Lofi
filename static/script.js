@@ -90,12 +90,19 @@
     /* ---------- Sheets ---------- */
     const sheets = $$('[data-sheet]');
     let openSheet = null;
+    let sheetOpener = null;
 
     const closeSheets = () => {
+        const hadFocus = openSheet && $(`#sheet-${openSheet}`).contains(document.activeElement);
         sheets.forEach(s => s.classList.remove('is-open'));
         $$('.dock-tool').forEach(b => b.classList.remove('is-active'));
         body.classList.remove('sheet-open');
         openSheet = null;
+        if (hadFocus && sheetOpener && sheetOpener.isConnected) {
+            sheetOpener.focus({ preventScroll: true });
+        }
+        sheetOpener = null;
+        $$('[data-open]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     };
 
     const toggleSheet = name => {
@@ -104,17 +111,22 @@
             return;
         }
         const wasOpen = openSheet === name;
+        const from = document.activeElement;
         closeSheets();
         if (wasOpen) {
             return;
         }
+        sheetOpener = from && from !== body && !from.closest('[data-sheet]') ? from : $(`.dock-tool[data-open="${name}"]`);
         sheet.classList.add('is-open');
         body.classList.add('sheet-open');
         $$(`.dock-tool[data-open="${name}"]`).forEach(b => b.classList.add('is-active'));
+        $$(`[data-open="${name}"]`).forEach(b => b.setAttribute('aria-expanded', 'true'));
         openSheet = name;
+        sheet.focus({ preventScroll: true });
         document.dispatchEvent(new CustomEvent('sheet:open', { detail: name }));
     };
 
+    $$('[data-open]').forEach(b => b.setAttribute('aria-expanded', 'false'));
     document.addEventListener('click', e => {
         const opener = e.target.closest('[data-open]');
         if (opener) {
@@ -215,7 +227,16 @@
 
     const applyScene = () => {
         const scene = SCENES[sceneIndex];
-        backdropImage.style.backgroundImage = `url("${scene.image}")`;
+        // swap once the still is decoded, so the backdrop never flashes black
+        const still = new Image();
+        const show = () => {
+            if (SCENES[sceneIndex] === scene) {
+                backdropImage.style.backgroundImage = `url("${scene.image}")`;
+            }
+        };
+        still.onload = show;
+        still.onerror = show;
+        still.src = scene.image;
         setAccentFrom(scene.thumb);
         $$('.scene', sceneGrid).forEach((el, i) => el.classList.toggle('is-active', i === sceneIndex));
         if (motion) {
@@ -313,6 +334,7 @@
     const music = {
         widget: null,
         ready: false,
+        failed: false,
         loadToken: 0,
         station: null,
         sounds: [],
@@ -473,8 +495,24 @@
         }, 9000);
     };
 
+    const failMusic = (note, message) => {
+        music.failed = true;
+        music.wantPlay = false;
+        queueNote.textContent = note;
+        setLoading(false);
+        if (message) {
+            toast(message);
+        }
+    };
+
     const skipTo = index => {
-        if (!music.ready || index < 0) {
+        if (!music.ready) {
+            return;
+        }
+        if (index === undefined || index < 0) {
+            // every track failed: stop instead of spinning forever
+            music.widget.pause();
+            failMusic('No track of this station can be played right now. Try another one.', 'Nothing playable here');
             return;
         }
         music.current = index;
@@ -515,6 +553,15 @@
     };
 
     const play = () => {
+        if (music.failed) {
+            // pressing play again is a retry
+            if (window.SC && SC.Widget) {
+                selectStation(music.station ? music.station.id : store.get('station', STATIONS[0].id), true);
+            } else {
+                toast('SoundCloud could not be reached');
+            }
+            return;
+        }
         music.wantPlay = true;
         if (!music.ready) {
             setLoading(true);
@@ -538,7 +585,7 @@
     };
 
     const togglePlay = () => {
-        if (music.playing || (music.wantPlay && music.ready)) {
+        if (music.playing || music.wantPlay) {
             pause();
         } else {
             play();
@@ -574,16 +621,16 @@
 
     const onSoundsLoaded = (token, attempt = 0) => {
         music.widget.getSounds(sounds => {
-            if (token !== music.loadToken) {
+            // READY and the load() callback can both land here: only the first one counts
+            if (token !== music.loadToken || music.ready || music.failed) {
                 return;
             }
             if (!sounds || !sounds.length) {
                 if (attempt < 25) {
                     setTimeout(() => onSoundsLoaded(token, attempt + 1), 300);
                 } else {
-                    queueNote.textContent = 'This playlist could not be loaded. It may be private or removed.';
-                    setLoading(false);
-                    toast('Playlist unavailable');
+                    failMusic('This playlist could not be loaded. It may be private or removed.', 'Playlist unavailable');
+                    $('#now-title').textContent = 'Playlist unavailable';
                 }
                 return;
             }
@@ -697,6 +744,7 @@
         music.station = station;
         music.loadToken += 1;
         music.ready = false;
+        music.failed = false;
         music.sounds = [];
         music.playable = [];
         music.playableSet = new Set();
@@ -722,8 +770,7 @@
         renderStations();
 
         if (!window.SC || !SC.Widget) {
-            queueNote.textContent = 'SoundCloud could not be reached. Check your connection or ad blocker.';
-            setLoading(false);
+            failMusic('SoundCloud could not be reached. Check your connection or ad blocker.');
             return;
         }
         if (!music.widget) {
@@ -769,7 +816,7 @@
     });
 
     musicSliders.forEach(s => s.addEventListener('input', () => {
-        music.muted = false;
+        setMuted(false);
         setVolume(Number(s.value));
     }));
 
@@ -817,12 +864,13 @@
             selectStation(store.get('station', STATIONS[0].id));
             return;
         }
-        if (attempt < 20) {
+        if (attempt < 60) {
             setTimeout(() => initMusic(attempt + 1), 250);
             return;
         }
         renderStations();
-        queueNote.textContent = 'SoundCloud could not be reached. Check your connection or ad blocker.';
+        failMusic('SoundCloud could not be reached. Check your connection or ad blocker.');
+        $('#dock-sub').textContent = 'SoundCloud unreachable';
     };
     initMusic();
 
@@ -856,10 +904,12 @@
             const Ctx = window.AudioContext || window.webkitAudioContext;
             audioCtx = new Ctx();
             master = audioCtx.createGain();
+            master.gain.value = music.muted ? 0 : 1;
             master.connect(audioCtx.destination);
         }
-        if (audioCtx.state === 'suspended') {
-            audioCtx.resume();
+        if (audioCtx.state !== 'running') {
+            // 'suspended', or 'interrupted' on iOS after a call
+            audioCtx.resume().catch(() => {});
         }
         return audioCtx;
     };
@@ -870,11 +920,21 @@
         }
         if (!item.loading) {
             item.loading = fetch(item.file)
-                .then(r => r.arrayBuffer())
+                .then(r => {
+                    if (!r.ok) {
+                        throw new Error(`HTTP ${r.status}`);
+                    }
+                    return r.arrayBuffer();
+                })
                 .then(data => new Promise((resolve, reject) => audioCtx.decodeAudioData(data, resolve, reject)))
                 .then(buffer => {
                     item.buffer = buffer;
                     return buffer;
+                })
+                .catch(error => {
+                    // let the next click retry
+                    item.loading = null;
+                    throw error;
                 });
         }
         return item.loading;
@@ -896,6 +956,7 @@
         const active = Array.from(amb.values()).filter(a => a.on).length;
         ambientBadge.hidden = active === 0;
         ambientBadge.textContent = String(active);
+        ambientBadge.parentElement.setAttribute('aria-label', active ? `Ambience, ${active} on` : 'Ambience');
     };
 
     const startAmbient = async item => {
@@ -915,7 +976,8 @@
             const source = audioCtx.createBufferSource();
             source.buffer = buffer;
             source.loop = true;
-            item.gain = item.gain || audioCtx.createGain();
+            // one gain per source: a fading-out loop never comes back with the new one
+            item.gain = audioCtx.createGain();
             item.gain.gain.value = 0;
             item.gain.connect(master);
             source.connect(item.gain);
@@ -938,13 +1000,14 @@
         if (!item.source) {
             return;
         }
-        const source = item.source;
+        const { source, gain } = item;
         item.source = null;
-        item.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2);
+        gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2);
         setTimeout(() => {
             try {
                 source.stop();
             } catch { /* already stopped */ }
+            gain.disconnect();
         }, 900);
     };
 
@@ -1044,22 +1107,33 @@
     // offer to resume last mix after the first user gesture (autoplay rules)
     const resumable = Object.entries(savedMix).filter(([, v]) => v && v.on).map(([id]) => id);
     if (resumable.length) {
-        const resume = () => {
+        const resume = e => {
+            if (e.type === 'keydown' && ['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) {
+                return; // not a gesture that unlocks audio
+            }
+            document.removeEventListener('click', resume);
+            document.removeEventListener('keydown', resume);
             resumable.forEach(id => amb.get(id) && startAmbient(amb.get(id)));
             highlightPreset();
         };
-        document.addEventListener('pointerdown', resume, { once: true });
+        document.addEventListener('click', resume);
+        document.addEventListener('keydown', resume);
     }
 
-    let mutedAll = false;
-    const toggleMuteAll = () => {
-        mutedAll = !mutedAll;
-        music.muted = mutedAll;
+    // one mute state for music and ambience
+    function setMuted(on) {
+        if (music.muted === on) {
+            return;
+        }
+        music.muted = on;
         setVolume(music.volume);
         if (audioCtx && master) {
-            master.gain.setTargetAtTime(mutedAll ? 0 : 1, audioCtx.currentTime, 0.1);
+            master.gain.setTargetAtTime(on ? 0 : 1, audioCtx.currentTime, 0.1);
         }
-        toast(mutedAll ? 'Muted' : 'Sound on');
+    }
+    const toggleMuteAll = () => {
+        setMuted(!music.muted);
+        toast(music.muted ? 'Muted' : 'Sound on');
     };
 
     /* ---------- Focus timer ---------- */
@@ -1082,13 +1156,17 @@
     autoInput.checked = focusSettings.auto;
     notifyInput.checked = focusSettings.notify && 'Notification' in window && Notification.permission === 'granted';
 
-    const today = new Date().toDateString();
-    const countStore = store.get('focusCount', { day: today, n: 0 });
-    if (countStore.day !== today) {
-        countStore.day = today;
-        countStore.n = 0;
-    }
-    $('#focus-count').textContent = countStore.n;
+    const countStore = store.get('focusCount', { day: '', n: 0 });
+    const renderCount = () => {
+        const today = new Date().toDateString();
+        if (countStore.day !== today) {
+            countStore.day = today;
+            countStore.n = 0;
+        }
+        $('#focus-count').textContent = `${countStore.n} ${countStore.n === 1 ? 'session' : 'sessions'}`;
+    };
+    renderCount();
+    document.addEventListener('sheet:open', renderCount);
 
     const timer = {
         mode: 'focus',
@@ -1110,6 +1188,15 @@
         store.set('focus', focusSettings);
     };
 
+    const saveTimer = () => store.set('timer', {
+        mode: timer.mode,
+        total: timer.total,
+        remaining: timer.remaining,
+        running: timer.running,
+        endAt: timer.endAt,
+        cycle: timer.cycle
+    });
+
     const renderTimer = () => {
         const sec = Math.ceil(timer.remaining);
         const text = fmtTimer(sec);
@@ -1126,6 +1213,7 @@
         icon(timer.running ? 'i-pause' : 'i-play', focusStart);
         focusStart.setAttribute('aria-label', timer.running ? 'Pause' : 'Start');
         $$('#focus-modes button').forEach(b => b.classList.toggle('is-active', b.dataset.mode === timer.mode));
+        $$('#focus-modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === timer.mode)));
         focusTitle = active ? `${text} ${MODE_LABEL[timer.mode]}` : '';
         renderDocTitle();
     };
@@ -1154,6 +1242,7 @@
         timer.total = focusSettings[mode] * 60;
         timer.remaining = timer.total;
         renderTimer();
+        saveTimer();
     };
 
     const stopTicking = () => {
@@ -1161,20 +1250,27 @@
         timer.running = false;
     };
 
-    const completePhase = () => {
+    const completePhase = (skipped = false) => {
         stopTicking();
-        chime();
         const finished = timer.mode;
         if (finished === 'focus') {
-            countStore.n += 1;
-            store.set('focusCount', countStore);
-            $('#focus-count').textContent = countStore.n;
             timer.cycle += 1;
+            if (!skipped) {
+                renderCount();
+                countStore.n += 1;
+                store.set('focusCount', countStore);
+                renderCount();
+            }
         }
         const nextMode = finished === 'focus' ? (timer.cycle % 4 === 0 ? 'long' : 'short') : 'focus';
         const message = finished === 'focus' ? 'Focus done. Time for a break.' : 'Break over. Back to it.';
-        toast(message);
-        if (focusSettings.notify && 'Notification' in window && Notification.permission === 'granted') {
+        if (skipped) {
+            toast(`Skipped to ${MODE_LABEL[nextMode].toLowerCase()}`);
+        } else {
+            chime();
+            toast(message);
+        }
+        if (!skipped && focusSettings.notify && 'Notification' in window && Notification.permission === 'granted') {
             try {
                 new Notification('Lofi Studio', { body: message, icon: 'static/favicon.svg', silent: true });
             } catch { /* notifications blocked */ }
@@ -1206,7 +1302,19 @@
         clearInterval(timer.interval);
         timer.interval = setInterval(tick, 250);
         renderTimer();
+        saveTimer();
     }
+
+    // browsers throttle timers in background tabs, not in workers: keeps the chime on time
+    try {
+        const source = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'], { type: 'text/javascript' }));
+        const worker = new Worker(source);
+        worker.onmessage = () => {
+            if (document.hidden && timer.running) {
+                tick();
+            }
+        };
+    } catch { /* workers unavailable: the interval above still runs */ }
 
     const pauseTimer = () => {
         if (!timer.running) {
@@ -1215,6 +1323,7 @@
         timer.remaining = Math.max(0, (timer.endAt - Date.now()) / 1000);
         stopTicking();
         renderTimer();
+        saveTimer();
     };
 
     const toggleTimer = () => (timer.running ? pauseTimer() : startTimer());
@@ -1224,13 +1333,7 @@
         stopTicking();
         setMode(timer.mode);
     });
-    $('#focus-skip').addEventListener('click', () => {
-        timer.endAt = Date.now();
-        if (!timer.running) {
-            timer.remaining = 0;
-            completePhase();
-        }
-    });
+    $('#focus-skip').addEventListener('click', () => completePhase(true));
     $$('#focus-modes button').forEach(b => b.addEventListener('click', () => {
         stopTicking();
         setMode(b.dataset.mode);
@@ -1255,7 +1358,23 @@
         saveFocusSettings();
     });
 
-    setMode('focus');
+    // a reload must not lose the current session
+    const savedTimer = store.get('timer', null);
+    const left = savedTimer && (savedTimer.running ? (savedTimer.endAt - Date.now()) / 1000 : savedTimer.remaining);
+    if (savedTimer && MODE_LABEL[savedTimer.mode] && savedTimer.total > 0 && left > 0 && left < savedTimer.total) {
+        timer.mode = savedTimer.mode;
+        timer.total = savedTimer.total;
+        timer.remaining = left;
+        timer.cycle = savedTimer.cycle || 0;
+        if (savedTimer.running) {
+            timer.running = true;
+            timer.endAt = savedTimer.endAt;
+            timer.interval = setInterval(tick, 250);
+        }
+        renderTimer();
+    } else {
+        setMode('focus');
+    }
 
     /* ---------- Tasks ---------- */
     const taskList = $('#task-list');
@@ -1277,10 +1396,11 @@
             li.className = `task${task.done ? ' is-done' : ''}`;
             li.innerHTML = `
                 <button type="button" class="task-check" aria-label="Toggle done"><svg><use href="#i-check"/></svg></button>
-                <span class="task-text" contenteditable="plaintext-only" spellcheck="false"></span>
+                <span class="task-text" role="textbox" aria-label="Task" contenteditable="plaintext-only" spellcheck="false"></span>
                 <button type="button" class="icon-button" aria-label="Delete task"><svg><use href="#i-trash"/></svg></button>`;
             const text = li.querySelector('.task-text');
             text.textContent = task.text;
+            li.querySelector('.task-check').setAttribute('aria-pressed', String(task.done));
             li.querySelector('.task-check').addEventListener('click', () => {
                 task.done = !task.done;
                 saveTasks();
@@ -1332,7 +1452,10 @@
     renderTasks();
 
     $$('#notes-tabs button').forEach(b => b.addEventListener('click', () => {
-        $$('#notes-tabs button').forEach(x => x.classList.toggle('is-active', x === b));
+        $$('#notes-tabs button').forEach(x => {
+            x.classList.toggle('is-active', x === b);
+            x.setAttribute('aria-pressed', String(x === b));
+        });
         $$('.notes-view').forEach(v => {
             v.hidden = v.dataset.view !== b.dataset.tab;
         });
@@ -1341,11 +1464,6 @@
             fitNotes();
         }
     }));
-    const savedTab = store.get('notesTab', 'tasks');
-    if (savedTab === 'board') {
-        $('#notes-tabs button[data-tab="board"]').click();
-    }
-
     /* ---------- Sticky notes board (keeps the old "lofi-notes" data) ---------- */
     const board = $('#notes-board');
     const NOTE_COLORS = ['#f7d58b', '#f6b58e', '#a7d8c1', '#b9c7f4', '#f1e6a4', '#e9b9e0'];
@@ -1454,6 +1572,9 @@
     };
 
     readNotes().forEach(createNote);
+    if (store.get('notesTab', 'tasks') === 'board') {
+        $('#notes-tabs button[data-tab="board"]').click();
+    }
     $('#add-note').addEventListener('click', () => {
         createNote().querySelector('textarea').focus();
         saveNotes();
@@ -1493,12 +1614,28 @@
 
     /* ---------- Keyboard ---------- */
     const SHEET_KEYS = { 1: 'music', 2: 'ambience', 3: 'focus', 4: 'notes', 5: 'scenes' };
+    // after a click the button keeps focus: Space should still mean play, unless
+    // the person is moving around with Tab
+    let tabbing = false;
+    document.addEventListener('pointerdown', () => {
+        tabbing = false;
+    }, true);
     document.addEventListener('keydown', e => {
         const t = e.target;
+        if (e.key === 'Tab') {
+            tabbing = true;
+        }
         if (e.metaKey || e.ctrlKey || e.altKey) {
             return;
         }
-        if (t.closest && t.closest('input, textarea, select, [contenteditable]')) {
+        // sliders and switches only keep the keys they use themselves
+        const control = t.closest && t.closest('input[type="range"], input[type="checkbox"], button, a');
+        if (control) {
+            const own = control.type === 'range' ? e.key.startsWith('Arrow') : e.key === ' ' && tabbing;
+            if (own) {
+                return;
+            }
+        } else if (t.closest && t.closest('input, textarea, select, [contenteditable]')) {
             if (e.key === 'Escape') {
                 t.blur();
             }
@@ -1541,7 +1678,7 @@
             case 'ArrowUp':
             case 'ArrowDown':
                 e.preventDefault();
-                music.muted = false;
+                setMuted(false);
                 setVolume(music.volume + (key === 'ArrowUp' ? 5 : -5));
                 toast(`Music volume ${music.volume}%`);
                 break;
@@ -1556,6 +1693,13 @@
                 if (SHEET_KEYS[key]) {
                     toggleSheet(SHEET_KEYS[key]);
                 }
+        }
+    });
+
+    // Firefox clicks a focused button on keyup, even when keydown was cancelled
+    document.addEventListener('keyup', e => {
+        if (e.key === ' ' && !tabbing && e.target.closest && e.target.closest('button')) {
+            e.preventDefault();
         }
     });
 

@@ -9,11 +9,12 @@ Live: https://lofi.samuelvanderhoeven.fr
 - **Music**: six curated stations plus any SoundCloud playlist link. Custom now-playing card with artwork, seek bar, shuffle and volume. Media keys supported where the browser allows it.
 - **Instant start**: the playlist metadata is read before playing and only tracks the embedded player can actually stream are queued (see below).
 - **Ambience**: rain, fireplace, jungle, ocean, city and brown noise, mixed with Web Audio for gapless loops. One-click presets (Rainy night, Seaside, Cabin, City café, Deep focus). The last mix resumes on the first click.
-- **Focus**: Pomodoro timer with focus, short and long breaks, automatic chaining, a chime, optional desktop notification, a daily session counter and the countdown in the tab title.
+- **Focus**: Pomodoro timer with focus, short and long breaks, automatic chaining, a chime, optional desktop notification, a daily session counter (skipped sessions do not count), and the countdown in the tab title.
 - **Notes**: a task list and a draggable sticky-note board, saved in localStorage (older notes are kept).
 - **Scenes**: 19 wallpapers, animated or still, with a dim control. The accent colour is picked from the wallpaper.
 - **Zen mode** (`Z`): only the clock remains, the interface shows up again when the mouse moves.
 - **Keyboard shortcuts**: press `?` in the app.
+- **Self-hosted fonts**: no request to Google. SoundCloud is the only third party.
 - **PWA**: installable, with an offline shell (videos and SoundCloud are never cached by the service worker).
 
 ## Why some tracks are skipped

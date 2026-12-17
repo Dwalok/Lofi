@@ -9,13 +9,17 @@
     <meta name="color-scheme" content="dark">
     <meta property="og:title" content="Lofi Studio">
     <meta property="og:description" content="Lofi playlists, ambient mixer, focus timer and notes in one calm space.">
-    <meta property="og:image" content="static/image/Lofi-Van-Life-Moewalls-Com2-001.jpg">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://lofi.samuelvanderhoeven.fr/">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://lofi.samuelvanderhoeven.fr/">
+    <meta property="og:image" content="https://lofi.samuelvanderhoeven.fr/static/image/Lofi-Van-Life-Moewalls-Com2-001.jpg">
     <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
+    <link rel="apple-touch-icon" href="static/icon/icon-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://w.soundcloud.com">
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <link rel="preload" href="static/font/geist.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="static/font/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
@@ -91,14 +95,14 @@
     </main>
 
     <!-- Sheets -->
-    <section class="sheet" id="sheet-music" data-sheet aria-label="Music" tabindex="-1">
-        <header class="sheet-head">
+    <section class="sheet" id="sheet-music" data-sheet role="dialog" aria-label="Music" tabindex="-1">
+        <div class="sheet-head">
             <div>
                 <h2>Music</h2>
                 <p>Only tracks the embedded player can stream are queued.</p>
             </div>
             <button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
-        </header>
+        </div>
         <div class="sheet-body">
             <article class="now-card">
                 <div class="now-art" id="now-art"><svg><use href="#i-music"/></svg></div>
@@ -136,14 +140,14 @@
         </div>
     </section>
 
-    <section class="sheet" id="sheet-ambience" data-sheet aria-label="Ambience" tabindex="-1">
-        <header class="sheet-head">
+    <section class="sheet" id="sheet-ambience" data-sheet role="dialog" aria-label="Ambience" tabindex="-1">
+        <div class="sheet-head">
             <div>
                 <h2>Ambience</h2>
                 <p>Layer sounds. Each one loops seamlessly.</p>
             </div>
             <button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
-        </header>
+        </div>
         <div class="sheet-body">
             <div class="chip-row" id="mix-presets"></div>
             <div class="ambient-grid" id="ambient-grid"></div>
@@ -153,16 +157,16 @@
         </div>
     </section>
 
-    <section class="sheet" id="sheet-focus" data-sheet aria-label="Focus" tabindex="-1">
-        <header class="sheet-head">
+    <section class="sheet" id="sheet-focus" data-sheet role="dialog" aria-label="Focus" tabindex="-1">
+        <div class="sheet-head">
             <div>
                 <h2>Focus</h2>
-                <p><span id="focus-count">0</span> sessions today</p>
+                <p><span id="focus-count">0 sessions</span> today</p>
             </div>
             <button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
-        </header>
+        </div>
         <div class="sheet-body">
-            <div class="segmented" id="focus-modes" role="tablist">
+            <div class="segmented" id="focus-modes" role="group">
                 <button type="button" data-mode="focus" class="is-active">Focus</button>
                 <button type="button" data-mode="short">Short break</button>
                 <button type="button" data-mode="long">Long break</button>
@@ -193,16 +197,16 @@
         </div>
     </section>
 
-    <section class="sheet sheet--wide" id="sheet-notes" data-sheet aria-label="Notes" tabindex="-1">
-        <header class="sheet-head">
+    <section class="sheet sheet--wide" id="sheet-notes" data-sheet role="dialog" aria-label="Notes" tabindex="-1">
+        <div class="sheet-head">
             <div>
                 <h2>Notes</h2>
                 <p>Saved on this device only.</p>
             </div>
             <button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
-        </header>
+        </div>
         <div class="sheet-body">
-            <div class="segmented" id="notes-tabs" role="tablist">
+            <div class="segmented" id="notes-tabs" role="group">
                 <button type="button" data-tab="tasks" class="is-active">Tasks</button>
                 <button type="button" data-tab="board">Board</button>
             </div>
@@ -227,14 +231,14 @@
         </div>
     </section>
 
-    <section class="sheet sheet--wide" id="sheet-scenes" data-sheet aria-label="Scenes" tabindex="-1">
-        <header class="sheet-head">
+    <section class="sheet sheet--wide" id="sheet-scenes" data-sheet role="dialog" aria-label="Scenes" tabindex="-1">
+        <div class="sheet-head">
             <div>
                 <h2>Scenes</h2>
                 <p>The interface picks its accent colour from the scene.</p>
             </div>
             <button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
-        </header>
+        </div>
         <div class="sheet-body">
             <div class="scene-options">
                 <label class="switch-row"><input type="checkbox" id="motion-toggle"><span>Animated wallpaper</span></label>
@@ -244,14 +248,14 @@
         </div>
     </section>
 
-    <section class="sheet" id="sheet-shortcuts" data-sheet aria-label="Shortcuts" tabindex="-1">
-        <header class="sheet-head">
+    <section class="sheet" id="sheet-shortcuts" data-sheet role="dialog" aria-label="Shortcuts" tabindex="-1">
+        <div class="sheet-head">
             <div>
                 <h2>Shortcuts</h2>
                 <p>Work everywhere except while typing.</p>
             </div>
             <button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
-        </header>
+        </div>
         <div class="sheet-body">
             <dl class="shortcut-list">
                 <div><dt><kbd>Space</kbd></dt><dd>Play / pause music</dd></div>
@@ -270,7 +274,7 @@
 
     <!-- Dock -->
     <nav class="dock ui" aria-label="Controls">
-        <button class="dock-now" type="button" data-open="music" aria-label="Open music">
+        <button class="dock-now" type="button" data-open="music" title="Open music">
             <span class="dock-art" id="dock-art"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
             <span class="dock-meta">
                 <strong id="dock-title">Lofi Studio</strong>
@@ -299,7 +303,8 @@
         <iframe id="sc-player" title="SoundCloud player" allow="autoplay; encrypted-media" tabindex="-1"></iframe>
     </div>
 
-    <script src="https://w.soundcloud.com/player/api.js"></script>
+    <!-- async: a slow or blocked SoundCloud must not hold back the rest of the app -->
+    <script src="https://w.soundcloud.com/player/api.js" async></script>
     <script src="static/script.js"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 /* Lofi Studio service worker: offline shell, never caches videos or SoundCloud. */
-const VERSION = 'lofi-2027-1';
-const SHELL = ['./', 'index.html', 'static/style.css', 'static/script.js', 'static/favicon.svg', 'manifest.webmanifest'];
+const VERSION = 'lofi-2027-2';
+const SHELL = ['./', 'index.html', 'static/style.css', 'static/script.js', 'static/favicon.svg', 'manifest.webmanifest',
+    'static/font/geist.woff2', 'static/font/geist-mono.woff2', 'static/font/instrument-serif.woff2', 'static/font/instrument-serif-italic.woff2'];
 
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -25,8 +26,11 @@ self.addEventListener('fetch', event => {
         event.respondWith(
             fetch(request)
                 .then(response => {
-                    const copy = response.clone();
-                    caches.open(VERSION).then(cache => cache.put(request, copy));
+                    // never keep an error page as the offline version
+                    if (response.ok) {
+                        const copy = response.clone();
+                        caches.open(VERSION).then(cache => cache.put(request, copy));
+                    }
                     return response;
                 })
                 .catch(() => caches.match(request).then(hit => hit || caches.match('index.html')))
