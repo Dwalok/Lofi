@@ -4,6 +4,8 @@ Personal lofi workspace: curated SoundCloud stations, an ambient mixer, a focus 
 
 Live: https://lofi.samuelvanderhoeven.fr
 
+[![Watch the video (46 s)](docs/video.jpg)](https://github.com/Dwalok/Lofi/releases/download/v2027.1/lofi-studio.mp4)
+
 ## Features
 
 - **Music**: six curated stations plus any SoundCloud playlist link. Custom now-playing card with artwork, seek bar, shuffle and volume. Media keys supported where the browser allows it.
